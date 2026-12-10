@@ -1,4 +1,5 @@
 from rest_framework import serializers
+from rest_framework.validators import UniqueValidator
 from .models import User, Role, Permission, RolePermission
 
 
@@ -15,13 +16,22 @@ class UserSerializer(serializers.ModelSerializer):
         required=False,
     )
     user_id = serializers.IntegerField(source="id", read_only=True)
-    created_at = serializers.DateTimeField(source="date_joined", read_only=True)
+    email = serializers.EmailField(
+        validators=[UniqueValidator(queryset=User.objects.all())]
+    )
 
     class Meta:
         model = User
-        fields = ["id", "user_id", "username", "first_name", "last_name", "email", "phone",
-                  "employee_code", "role", "role_id", "role_name", "is_active",
-                  "created_at", "password"]
+        fields = [
+            "id", "user_id", "name", "username", "first_name", "last_name",
+            "email", "phone", "employee_code", "role", "role_id", "role_name",
+            "is_active", "created_at", "password",
+        ]
+        read_only_fields = ["created_at"]
+        extra_kwargs = {
+            "name": {"required": True},
+            "email": {"required": True},
+        }
 
     def create(self, validated):
         pwd = validated.pop("password", None)

@@ -20,7 +20,24 @@ export default function RolePermissionsPage() {
     setPermissions(permissionData.data.results ?? permissionData.data);
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      api.get("/role-permissions/", { params: { is_active: "true" } }),
+      api.get("/roles/", { params: { is_active: "true" } }),
+      api.get("/permissions/", { params: { is_active: "true" } }),
+    ])
+      .then(([mappings, roleData, permissionData]) => {
+        if (!active) return;
+        setRows(mappings.data.results ?? mappings.data);
+        setRoles(roleData.data.results ?? roleData.data);
+        setPermissions(permissionData.data.results ?? permissionData.data);
+      })
+      .catch((err) => {
+        if (active) setError(JSON.stringify(err.response?.data ?? err.message));
+      });
+    return () => { active = false; };
+  }, []);
 
   const save = async (event) => {
     event.preventDefault();

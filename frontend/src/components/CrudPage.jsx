@@ -17,7 +17,17 @@ export default function CrudPage({ title, endpoint, columns, fields }) {
     const { data } = await api.get(endpoint, { params: { search, is_active: "true" } });
     setRows(data.results ?? data);
   };
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [search]);
+  useEffect(() => {
+    let active = true;
+    api.get(endpoint, { params: { search, is_active: "true" } })
+      .then(({ data }) => {
+        if (active) setRows(data.results ?? data);
+      })
+      .catch((err) => {
+        if (active) setError(JSON.stringify(err.response?.data ?? err.message));
+      });
+    return () => { active = false; };
+  }, [endpoint, search]);
 
   const save = async (e) => {
     e.preventDefault();

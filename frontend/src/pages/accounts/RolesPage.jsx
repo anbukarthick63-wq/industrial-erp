@@ -24,7 +24,20 @@ export default function RolesPage() {
   };
 
   useEffect(() => {
-    load();
+    let active = true;
+    Promise.all([
+      api.get("/roles/", { params: { search, is_active: "true" } }),
+      api.get("/permissions/", { params: { is_active: "true" } }),
+    ])
+      .then(([rolesResponse, permissionsResponse]) => {
+        if (!active) return;
+        setRoles(rolesResponse.data.results ?? rolesResponse.data);
+        setPermissions(permissionsResponse.data.results ?? permissionsResponse.data);
+      })
+      .catch((err) => {
+        if (active) setError(JSON.stringify(err.response?.data ?? err.message));
+      });
+    return () => { active = false; };
   }, [search]);
 
   const togglePermission = (permissionId) => {

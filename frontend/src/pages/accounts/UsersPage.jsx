@@ -1,6 +1,7 @@
 import CrudPage from "../../components/CrudPage";
 
 const fields = [
+  { key: "name", label: "Full Name" },
   { key: "username", label: "Username" },
   { key: "password", label: "Password", type: "password" },
   { key: "email", label: "Email", type: "email" },
@@ -12,6 +13,7 @@ const fields = [
 
 const columns = [
   { key: "id", label: "User ID" },
+  { key: "name", label: "Name" },
   { key: "username", label: "Username" },
   { key: "email", label: "Email" },
   { key: "role_name", label: "Role" },
