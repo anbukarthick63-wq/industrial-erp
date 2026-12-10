@@ -1,15 +1,19 @@
 from rest_framework import serializers
-from .models import User, Role
+from rest_framework.validators import UniqueValidator
+from .models import User
 
 
 class UserSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, required=False, min_length=6)
+    email = serializers.EmailField(validators=[UniqueValidator(queryset=User.objects.all())])
     role_name = serializers.CharField(source="role.name", read_only=True)
 
     class Meta:
         model = User
-        fields = ["id", "username", "first_name", "last_name", "email", "phone",
-                  "employee_code", "role", "role_name", "is_active", "password"]
+        fields = ["id", "name", "username", "email", "phone", "employee_code",
+                  "role", "role_name", "is_active", "created_at", "password"]
+        read_only_fields = ["created_at"]
+        extra_kwargs = {"name": {"required": True}, "email": {"required": True}}
 
     def create(self, validated):
         pwd = validated.pop("password", None)
