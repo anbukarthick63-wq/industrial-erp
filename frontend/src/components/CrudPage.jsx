@@ -52,6 +52,9 @@ export default function CrudPage({ title, endpoint, columns, fields }) {
                 <option value="">-- select --</option>
                 {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
+            ) : f.type === "checkbox" ? (
+              <input type="checkbox" checked={form[f.key] ?? false}
+                     onChange={(e) => setForm({ ...form, [f.key]: e.target.checked })} />
             ) : (
               <input type={f.type || "text"} value={form[f.key] ?? ""}
                      onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} />
