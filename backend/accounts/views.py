@@ -7,6 +7,8 @@ from .serializers import (
     RolePermissionSerializer,
 )
 from rest_framework import filters, viewsets
+from rest_framework.permissions import IsAuthenticated
+from core.permissions import HasRolePermission
 
 
 class AccountViewSet(SoftDeleteModelViewSet):
@@ -27,6 +29,8 @@ class UserViewSet(AccountViewSet):
     serializer_class = UserSerializer
     search_fields = ["username", "first_name", "last_name", "email", "employee_code"]
     ordering_fields = ["id", "username", "first_name", "last_name"]
+    permission_classes = [IsAuthenticated, HasRolePermission]
+    permission_module = "accounts.user"
 
     def perform_create(self, serializer):          # User-ku created_by illa
         self._audit("CREATE", serializer.save())
@@ -37,6 +41,8 @@ class RoleViewSet(AccountViewSet):
     serializer_class = RoleSerializer
     search_fields = ["name", "description"]
     ordering_fields = ["id", "name"]
+    permission_classes = [IsAuthenticated, HasRolePermission]
+    permission_module = "accounts.role"
 
     def perform_create(self, serializer):
         self._audit("CREATE", serializer.save())
@@ -47,6 +53,8 @@ class PermissionViewSet(AccountViewSet):
     serializer_class = PermissionSerializer
     search_fields = ["code", "name", "module", "description"]
     ordering_fields = ["id", "code", "name", "module"]
+    permission_classes = [IsAuthenticated, HasRolePermission]
+    permission_module = "accounts.permission"
 
     def perform_create(self, serializer):
         self._audit("CREATE", serializer.save())
@@ -57,3 +65,5 @@ class RolePermissionViewSet(viewsets.ModelViewSet):
     serializer_class = RolePermissionSerializer
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ["role__name", "permission__code", "permission__name"]
+    permission_classes = [IsAuthenticated, HasRolePermission]
+    permission_module = "accounts.role_permission"

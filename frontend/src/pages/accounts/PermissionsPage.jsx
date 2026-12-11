@@ -1,4 +1,5 @@
 import CrudPage from "../../components/CrudPage";
+import { canCreate, canDelete, canEdit, canView } from "../../auth";
 
 const fields = [
   { key: "code", label: "Permission Code" },
@@ -17,12 +18,16 @@ const columns = [
 ];
 
 export default function PermissionsPage() {
+  if (!canView("accounts.permission")) return <div style={{ padding: 16 }}><h2>Access denied</h2></div>;
   return (
     <CrudPage
       title="Permissions"
       endpoint="/permissions/"
       fields={fields}
       columns={columns}
+      canAdd={canCreate("accounts.permission")}
+      canEdit={canEdit("accounts.permission")}
+      canDeactivate={canDelete("accounts.permission")}
     />
   );
 }
