@@ -1,10 +1,25 @@
-import { BrowserRouter, Routes, Route, Link } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Link, Navigate, useNavigate } from "react-router-dom";
 import { SuppliersPage, CustomersPage, CompaniesPage, PlantsPage, UOMPage, ItemsPage } from "../pages/masters/MasterPages";
+import UsersPage from "../pages/accounts/UsersPage";
+import RolesPage from "../pages/accounts/RolesPage";
+import PermissionsPage from "../pages/accounts/PermissionsPage";
+import RolePermissionsPage from "../pages/accounts/RolePermissionsPage";
+import LoginPage from "../pages/auth/LoginPage";
 
-// Ovvoru member-um thanga routes-a thaniya block-la add pannunga (conflict kammi aagum)
-export default function AppRoutes() {
+function ProtectedRoutes() {
+  const navigate = useNavigate();
+  const loggedIn = Boolean(localStorage.getItem("access"));
+
+  const logout = () => {
+    localStorage.removeItem("access");
+    localStorage.removeItem("refresh");
+    navigate("/login");
+  };
+
+  if (!loggedIn) return <Navigate to="/login" replace />;
+
   return (
-    <BrowserRouter>
+    <>
       <nav style={{ display: "flex", gap: 12, padding: 12 }}>
         <Link to="/masters/companies">Company</Link>
         <Link to="/masters/plants">Plants</Link>
@@ -12,16 +27,37 @@ export default function AppRoutes() {
         <Link to="/masters/customers">Customers</Link>
         <Link to="/masters/uoms">UOM</Link>
         <Link to="/masters/items">Items</Link>
+        <Link to="/accounts/users">Users</Link>
+        <Link to="/accounts/roles">Roles</Link>
+        <Link to="/accounts/permissions">Permissions</Link>
+        <Link to="/accounts/role-permissions">Role Permissions</Link>
+        <button type="button" onClick={logout}>Logout</button>
       </nav>
       <Routes>
-        {/* M1 - Anbu */}
+        <Route path="/" element={<Navigate to="/accounts/users" replace />} />
         <Route path="/masters/companies" element={<CompaniesPage />} />
         <Route path="/masters/plants" element={<PlantsPage />} />
         <Route path="/masters/suppliers" element={<SuppliersPage />} />
         <Route path="/masters/customers" element={<CustomersPage />} />
         <Route path="/masters/uoms" element={<UOMPage />} />
         <Route path="/masters/items" element={<ItemsPage />} />
-        {/* M2 Aruna / M3 Bhavya / M4 Dhatcha / M5 Revathi routes inge */}
+        <Route path="/accounts/users" element={<UsersPage />} />
+        <Route path="/accounts/roles" element={<RolesPage />} />
+        <Route path="/accounts/permissions" element={<PermissionsPage />} />
+        <Route path="/accounts/role-permissions" element={<RolePermissionsPage />} />
+        <Route path="*" element={<Navigate to="/accounts/users" replace />} />
+      </Routes>
+    </>
+  );
+}
+
+// Ovvoru member-um thanga routes-a thaniya block-la add pannunga (conflict kammi aagum)
+export default function AppRoutes() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="*" element={<ProtectedRoutes />} />
       </Routes>
     </BrowserRouter>
   );
