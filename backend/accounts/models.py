@@ -68,3 +68,13 @@ class User(AbstractUser):
 
     class Meta:
         db_table = "users"
+
+
+class LoginToken(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="login_tokens")
+    jti = models.CharField(max_length=255, unique=True)
+    created_at = models.DateTimeField(default=timezone.now, editable=False)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "login_tokens"

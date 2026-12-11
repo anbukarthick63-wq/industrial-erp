@@ -1,18 +1,35 @@
 import { BrowserRouter, Routes, Route, Link, Navigate, useNavigate } from "react-router-dom";
+import { useState } from "react";
 import { SuppliersPage, CustomersPage, CompaniesPage, PlantsPage, UOMPage, ItemsPage } from "../pages/masters/MasterPages";
 import UsersPage from "../pages/accounts/UsersPage";
 import RolesPage from "../pages/accounts/RolesPage";
 import PermissionsPage from "../pages/accounts/PermissionsPage";
 import RolePermissionsPage from "../pages/accounts/RolePermissionsPage";
 import LoginPage from "../pages/auth/LoginPage";
+import api from "../api/axiosClient";
 
 function ProtectedRoutes() {
   const navigate = useNavigate();
+  const [logoutError, setLogoutError] = useState("");
+  const [loggingOut, setLoggingOut] = useState(false);
   const loggedIn = Boolean(localStorage.getItem("access"));
 
-  const logout = () => {
+  const logout = async () => {
+    setLogoutError("");
+    setLoggingOut(true);
+    try {
+      await api.post("/auth/logout/");
+    } catch (error) {
+      setLogoutError(
+        error.response?.data?.detail || "Logout failed. Please try again."
+      );
+      setLoggingOut(false);
+      return;
+    }
+
     localStorage.removeItem("access");
     localStorage.removeItem("refresh");
+    localStorage.removeItem("token_number");
     navigate("/login");
   };
 
@@ -31,8 +48,11 @@ function ProtectedRoutes() {
         <Link to="/accounts/roles">Roles</Link>
         <Link to="/accounts/permissions">Permissions</Link>
         <Link to="/accounts/role-permissions">Role Permissions</Link>
-        <button type="button" onClick={logout}>Logout</button>
+        <button type="button" onClick={logout} disabled={loggingOut}>
+          {loggingOut ? "Logging out..." : "Logout"}
+        </button>
       </nav>
+      {logoutError && <p role="alert">{logoutError}</p>}
       <Routes>
         <Route path="/" element={<Navigate to="/accounts/users" replace />} />
         <Route path="/masters/companies" element={<CompaniesPage />} />
