@@ -12,6 +12,7 @@ from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
 
 from .authentication import LoginTokenJWTAuthentication
 from .models import LoginToken
+from .serializers import UserSerializer
 
 
 class LoginTokenObtainPairSerializer(TokenObtainPairSerializer):
@@ -64,3 +65,11 @@ class LogoutView(APIView):
             revoked_at__isnull=True,
         ).update(revoked_at=timezone.now())
         return Response({"detail": "Logged out.", "token_number": token_number})
+
+
+class CurrentUserView(APIView):
+    authentication_classes = [LoginTokenJWTAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        return Response(UserSerializer(request.user).data)

@@ -35,11 +35,16 @@ class LoginTokenLifecycleTests(APITestCase):
         self.client.credentials(
             HTTP_AUTHORIZATION=f"Bearer {first_login.data['access']}"
         )
+        me_response = self.client.get("/api/auth/me/")
+        self.assertEqual(me_response.status_code, status.HTTP_200_OK)
+        self.assertEqual(me_response.data["username"], "first")
+        self.assertNotIn("password", me_response.data)
+
         logout_response = self.client.post("/api/auth/logout/", format="json")
         self.assertEqual(logout_response.status_code, status.HTTP_200_OK)
         self.assertEqual(logout_response.data["token_number"], first_number)
 
-        revoked_access_response = self.client.post("/api/auth/logout/", format="json")
+        revoked_access_response = self.client.get("/api/auth/me/")
         self.assertEqual(revoked_access_response.status_code, status.HTTP_401_UNAUTHORIZED)
 
         refresh_response = APIClient().post(
