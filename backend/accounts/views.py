@@ -8,33 +8,7 @@ from .serializers import (
 )
 from rest_framework import filters, viewsets
 from rest_framework.permissions import IsAuthenticated
-from rest_framework.decorators import action
-from rest_framework.response import Response
-from rest_framework_simplejwt.views import TokenObtainPairView
-from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from core.permissions import HasRolePermission
-
-
-class AccountTokenSerializer(TokenObtainPairSerializer):
-    @classmethod
-    def get_token(cls, user):
-        token = super().get_token(user)
-        permissions = []
-        if not user.is_superuser and user.role_id:
-            permissions = list(
-                user.role.permissions.filter(is_active=True).values_list("code", flat=True)
-            )
-        elif user.is_superuser:
-            permissions = ["*"]
-
-        token["role"] = user.role.name if user.role_id else None
-        token["permissions"] = permissions
-        token["username"] = user.username
-        return token
-
-
-class AccountTokenView(TokenObtainPairView):
-    serializer_class = AccountTokenSerializer
 
 
 class AccountViewSet(SoftDeleteModelViewSet):
@@ -93,17 +67,3 @@ class RolePermissionViewSet(viewsets.ModelViewSet):
     search_fields = ["role__name", "permission__code", "permission__name"]
     permission_classes = [IsAuthenticated, HasRolePermission]
     permission_module = "accounts.role_permission"
-
-    @action(detail=False, methods=["get"])
-    def me(self, request):
-        user = request.user
-        permissions = ["*"] if user.is_superuser else list(
-            user.role.permissions.filter(is_active=True).values_list("code", flat=True)
-        ) if user.role_id else []
-        return Response({
-            "id": user.id,
-            "username": user.username,
-            "name": user.name,
-            "role": user.role.name if user.role_id else None,
-            "permissions": permissions,
-        })

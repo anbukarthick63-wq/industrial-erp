@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { BrowserRouter, Routes, Route, Link, Navigate, useNavigate } from "react-router-dom";
 import { SuppliersPage, CustomersPage, CompaniesPage, PlantsPage, UOMPage, ItemsPage } from "../pages/masters/MasterPages";
 import UsersPage from "../pages/accounts/UsersPage";
@@ -5,15 +6,31 @@ import RolesPage from "../pages/accounts/RolesPage";
 import PermissionsPage from "../pages/accounts/PermissionsPage";
 import RolePermissionsPage from "../pages/accounts/RolePermissionsPage";
 import LoginPage from "../pages/auth/LoginPage";
+import api from "../api/axiosClient";
 import { canView } from "../auth";
 
 function ProtectedRoutes() {
   const navigate = useNavigate();
+  const [logoutError, setLogoutError] = useState("");
+  const [loggingOut, setLoggingOut] = useState(false);
   const loggedIn = Boolean(localStorage.getItem("access"));
 
-  const logout = () => {
+  const logout = async () => {
+    setLogoutError("");
+    setLoggingOut(true);
+    try {
+      await api.post("/auth/logout/");
+    } catch (error) {
+      setLogoutError(
+        error.response?.data?.detail || "Logout failed. Please try again."
+      );
+      setLoggingOut(false);
+      return;
+    }
+
     localStorage.removeItem("access");
     localStorage.removeItem("refresh");
+    localStorage.removeItem("token_number");
     localStorage.removeItem("auth");
     navigate("/login");
   };
@@ -47,8 +64,11 @@ function ProtectedRoutes() {
         {canView("accounts.role") && <Link to="/accounts/roles">Roles</Link>}
         {canView("accounts.permission") && <Link to="/accounts/permissions">Permissions</Link>}
         {canView("accounts.role_permission") && <Link to="/accounts/role-permissions">Role Permissions</Link>}
-        <button type="button" onClick={logout}>Logout</button>
+        <button type="button" onClick={logout} disabled={loggingOut}>
+          {loggingOut ? "Logging out..." : "Logout"}
+        </button>
       </nav>
+      {logoutError && <p role="alert">{logoutError}</p>}
       <Routes>
         <Route path="/" element={<Navigate to={defaultRoute} replace />} />
         <Route path="/masters/companies" element={<CompaniesPage />} />
@@ -61,13 +81,12 @@ function ProtectedRoutes() {
         <Route path="/accounts/roles" element={<RolesPage />} />
         <Route path="/accounts/permissions" element={<PermissionsPage />} />
         <Route path="/accounts/role-permissions" element={<RolePermissionsPage />} />
-        <Route path="*" element={<Navigate to="/accounts/users" replace />} />
+        <Route path="*" element={<Navigate to={defaultRoute} replace />} />
       </Routes>
     </>
   );
 }
 
-// Ovvoru member-um thanga routes-a thaniya block-la add pannunga (conflict kammi aagum)
 export default function AppRoutes() {
   return (
     <BrowserRouter>

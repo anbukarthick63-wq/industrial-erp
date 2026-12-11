@@ -14,10 +14,15 @@ export default function LoginPage() {
       const { data } = await api.post("/auth/login/", form);
       localStorage.setItem("access", data.access);
       localStorage.setItem("refresh", data.refresh);
+      localStorage.setItem("token_number", data.token_number);
       const me = await api.get("/auth/me/");
       localStorage.setItem("auth", JSON.stringify(me.data));
-      navigate("/accounts/users", { replace: true });
+      navigate("/", { replace: true });
     } catch (err) {
+      localStorage.removeItem("access");
+      localStorage.removeItem("refresh");
+      localStorage.removeItem("token_number");
+      localStorage.removeItem("auth");
       setError(
         err.response?.data?.detail ||
         "Login failed. Check username and password."
