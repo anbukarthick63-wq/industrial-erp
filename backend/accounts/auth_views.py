@@ -16,6 +16,22 @@ from .serializers import UserSerializer
 
 
 class LoginTokenObtainPairSerializer(TokenObtainPairSerializer):
+    @classmethod
+    def get_token(cls, user):
+        token = super().get_token(user)
+        if user.is_superuser:
+            permissions = ["*"]
+        elif user.role_id:
+            permissions = list(
+                user.role.permissions.filter(is_active=True).values_list("code", flat=True)
+            )
+        else:
+            permissions = []
+        token["role"] = user.role.name if user.role_id else None
+        token["permissions"] = permissions
+        token["username"] = user.username
+        return token
+
     def validate(self, attrs):
         data = super().validate(attrs)
         refresh = RefreshToken(data["refresh"])
@@ -72,4 +88,14 @@ class CurrentUserView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        return Response(UserSerializer(request.user).data)
+        user = request.user
+        data = UserSerializer(user).data
+        if user.is_superuser:
+            data["permissions"] = ["*"]
+        elif user.role_id:
+            data["permissions"] = list(
+                user.role.permissions.filter(is_active=True).values_list("code", flat=True)
+            )
+        else:
+            data["permissions"] = []
+        return Response(data)

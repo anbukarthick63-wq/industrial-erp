@@ -1,10 +1,10 @@
 from django.urls import path
 
 from .auth_views import (
+    CurrentUserView,
     LoginTokenObtainPairView,
     LoginTokenRefreshView,
     LogoutView,
-    CurrentUserView,
 )
 
 urlpatterns = [

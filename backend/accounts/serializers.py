@@ -83,12 +83,12 @@ class RoleSerializer(serializers.ModelSerializer):
             setattr(instance, key, value)
         instance.save()
         if permissions is not None:
+            new_permission_ids = {permission.id for permission in permissions}
             instance.permissions.set(permissions)
+            instance.role_permissions.exclude(permission_id__in=new_permission_ids).delete()
             existing_permission_ids = set(
                 instance.role_permissions.values_list("permission_id", flat=True)
             )
-            new_permission_ids = {permission.id for permission in permissions}
-            instance.role_permissions.exclude(permission_id__in=new_permission_ids).delete()
             for permission in permissions:
                 if permission.id not in existing_permission_ids:
                     RolePermission.objects.create(role=instance, permission=permission)

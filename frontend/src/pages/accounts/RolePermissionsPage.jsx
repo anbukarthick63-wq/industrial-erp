@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import api from "../../api/axiosClient";
+import { canCreate, canDelete, canEdit, canView } from "../../auth";
 
 export default function RolePermissionsPage() {
+  const create = canCreate("accounts.role_permission");
+  const editAllowed = canEdit("accounts.role_permission");
+  const deleteAllowed = canDelete("accounts.role_permission");
+  if (!canView("accounts.role_permission")) return <div style={{ padding: 16 }}><h2>Access denied</h2></div>;
   const [rows, setRows] = useState([]);
   const [roles, setRoles] = useState([]);
   const [permissions, setPermissions] = useState([]);
@@ -67,7 +72,7 @@ export default function RolePermissionsPage() {
   return (
     <div style={{ padding: 16 }}>
       <h2>Role Permissions</h2>
-      <form onSubmit={save} style={{ display: "grid", gap: 8, maxWidth: 420 }}>
+      {(create || (editId && editAllowed)) && <form onSubmit={save} style={{ display: "grid", gap: 8, maxWidth: 420 }}>
         <label>
           Role
           <select value={form.role} onChange={(event) => setForm({ ...form, role: event.target.value })} required>
@@ -89,7 +94,7 @@ export default function RolePermissionsPage() {
         <button type="submit">{editId ? "Update" : "Assign"}</button>
         {editId && <button type="button" onClick={() => { setEditId(null); setForm({ role: "", permission: "" }); }}>Cancel</button>}
         {error && <small style={{ color: "red" }}>{error}</small>}
-      </form>
+      </form>}
 
       <table border="1" cellPadding="6" style={{ marginTop: 16 }}>
         <thead><tr><th>ID</th><th>Role</th><th>Permission</th><th>Code</th><th>Actions</th></tr></thead>
@@ -101,8 +106,8 @@ export default function RolePermissionsPage() {
               <td>{row.permission_name}</td>
               <td>{row.permission_code}</td>
               <td>
-                <button onClick={() => { setEditId(row.id); setForm({ role: String(row.role), permission: String(row.permission) }); }}>Edit</button>{" "}
-                <button onClick={() => remove(row.id)}>Remove</button>
+                {editAllowed && <button onClick={() => { setEditId(row.id); setForm({ role: String(row.role), permission: String(row.permission) }); }}>Edit</button>}{" "}
+                {deleteAllowed && <button onClick={() => remove(row.id)}>Remove</button>}
               </td>
             </tr>
           ))}

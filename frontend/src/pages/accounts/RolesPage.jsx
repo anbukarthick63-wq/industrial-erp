@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 import api from "../../api/axiosClient";
+import { canCreate, canDelete, canEdit, canView } from "../../auth";
 
 export default function RolesPage() {
+  const view = canView("accounts.role");
+  const create = canCreate("accounts.role");
+  const editAllowed = canEdit("accounts.role");
+  const deleteAllowed = canDelete("accounts.role");
+  if (!view) return <div style={{ padding: 16 }}><h2>Access denied</h2></div>;
   const [roles, setRoles] = useState([]);
   const [permissions, setPermissions] = useState([]);
   const [form, setForm] = useState({
@@ -92,7 +98,7 @@ export default function RolesPage() {
         onChange={(event) => setSearch(event.target.value)}
       />
 
-      <form onSubmit={save} style={{ margin: "12px 0", display: "grid", gap: 8, maxWidth: 520 }}>
+      {(create || (editId && editAllowed)) && <form onSubmit={save} style={{ margin: "12px 0", display: "grid", gap: 8, maxWidth: 520 }}>
         <label>
           Role Name
           <input
@@ -145,7 +151,7 @@ export default function RolesPage() {
           </button>
         )}
         {error && <small style={{ color: "red" }}>{error}</small>}
-      </form>
+      </form>}
 
       <table border="1" cellPadding="6">
         <thead>
@@ -171,8 +177,8 @@ export default function RolesPage() {
               </td>
               <td>{String(role.is_active)}</td>
               <td>
-                <button onClick={() => edit(role)}>Edit</button>{" "}
-                <button onClick={() => deactivate(role.id)}>Deactivate</button>
+                {editAllowed && <button onClick={() => edit(role)}>Edit</button>}{" "}
+                {deleteAllowed && <button onClick={() => deactivate(role.id)}>Deactivate</button>}
               </td>
             </tr>
           ))}
