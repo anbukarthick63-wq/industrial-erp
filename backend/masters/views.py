@@ -1,11 +1,15 @@
 from core.views import SoftDeleteModelViewSet
 from . import models as m, serializers as s
 from rest_framework import filters
+from rest_framework.permissions import IsAuthenticated
+from core.permissions import HasRolePermission
 
 
 class MasterViewSet(SoftDeleteModelViewSet):
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     ordering = ["-id"]
+    permission_classes = [IsAuthenticated, HasRolePermission]
+    permission_module = "masters"
 
     def get_queryset(self):
         qs = super().get_queryset()

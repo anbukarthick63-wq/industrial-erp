@@ -6,7 +6,15 @@ import api from "../api/axiosClient";
  * props: title, endpoint ("/masters/suppliers/"), columns [{key,label}], fields [{key,label,type?,options?}]
  * Delete button = Deactivate (backend-la is_active=false).
  */
-export default function CrudPage({ title, endpoint, columns, fields }) {
+export default function CrudPage({
+  title,
+  endpoint,
+  columns,
+  fields,
+  canAdd = true,
+  canEdit = true,
+  canDeactivate = true,
+}) {
   const [rows, setRows] = useState([]);
   const [form, setForm] = useState({});
   const [editId, setEditId] = useState(null);
@@ -53,7 +61,7 @@ export default function CrudPage({ title, endpoint, columns, fields }) {
       <h2>{title}</h2>
       <input placeholder="Search..." value={search} onChange={(e) => setSearch(e.target.value)} />
 
-      <form onSubmit={save} style={{ margin: "12px 0", display: "grid", gap: 8, maxWidth: 420 }}>
+      {(canAdd || (editId && canEdit)) && <form onSubmit={save} style={{ margin: "12px 0", display: "grid", gap: 8, maxWidth: 420 }}>
         {fields.map((f) => (
           <label key={f.key}>
             {f.label}
@@ -74,7 +82,7 @@ export default function CrudPage({ title, endpoint, columns, fields }) {
         <button type="submit">{editId ? "Update" : "Add"}</button>
         {editId && <button type="button" onClick={() => { setEditId(null); setForm({}); }}>Cancel</button>}
         {error && <small style={{ color: "red" }}>{error}</small>}
-      </form>
+      </form>}
 
       <table border="1" cellPadding="6">
         <thead><tr>{columns.map((c) => <th key={c.key}>{c.label}</th>)}<th>Actions</th></tr></thead>
@@ -83,8 +91,8 @@ export default function CrudPage({ title, endpoint, columns, fields }) {
             <tr key={r.id}>
               {columns.map((c) => <td key={c.key}>{String(r[c.key] ?? "")}</td>)}
               <td>
-                <button onClick={() => { setEditId(r.id); setForm(r); }}>Edit</button>{" "}
-                <button onClick={() => deactivate(r.id)}>Deactivate</button>
+                {canEdit && <button onClick={() => { setEditId(r.id); setForm(r); }}>Edit</button>}{" "}
+                {canDeactivate && <button onClick={() => deactivate(r.id)}>Deactivate</button>}
               </td>
             </tr>
           ))}

@@ -5,6 +5,7 @@ import RolesPage from "../pages/accounts/RolesPage";
 import PermissionsPage from "../pages/accounts/PermissionsPage";
 import RolePermissionsPage from "../pages/accounts/RolePermissionsPage";
 import LoginPage from "../pages/auth/LoginPage";
+import { canView } from "../auth";
 
 function ProtectedRoutes() {
   const navigate = useNavigate();
@@ -13,28 +14,43 @@ function ProtectedRoutes() {
   const logout = () => {
     localStorage.removeItem("access");
     localStorage.removeItem("refresh");
+    localStorage.removeItem("auth");
     navigate("/login");
   };
 
   if (!loggedIn) return <Navigate to="/login" replace />;
 
+  const defaultRoute = canView("accounts.user")
+    ? "/accounts/users"
+    : canView("masters")
+      ? "/masters/companies"
+      : canView("accounts.role")
+        ? "/accounts/roles"
+        : canView("accounts.permission")
+          ? "/accounts/permissions"
+          : "/login";
+
   return (
     <>
       <nav style={{ display: "flex", gap: 12, padding: 12 }}>
-        <Link to="/masters/companies">Company</Link>
-        <Link to="/masters/plants">Plants</Link>
-        <Link to="/masters/suppliers">Suppliers</Link>
-        <Link to="/masters/customers">Customers</Link>
-        <Link to="/masters/uoms">UOM</Link>
-        <Link to="/masters/items">Items</Link>
-        <Link to="/accounts/users">Users</Link>
-        <Link to="/accounts/roles">Roles</Link>
-        <Link to="/accounts/permissions">Permissions</Link>
-        <Link to="/accounts/role-permissions">Role Permissions</Link>
+        {canView("masters") && (
+          <>
+            <Link to="/masters/companies">Company</Link>
+            <Link to="/masters/plants">Plants</Link>
+            <Link to="/masters/suppliers">Suppliers</Link>
+            <Link to="/masters/customers">Customers</Link>
+            <Link to="/masters/uoms">UOM</Link>
+            <Link to="/masters/items">Items</Link>
+          </>
+        )}
+        {canView("accounts.user") && <Link to="/accounts/users">Users</Link>}
+        {canView("accounts.role") && <Link to="/accounts/roles">Roles</Link>}
+        {canView("accounts.permission") && <Link to="/accounts/permissions">Permissions</Link>}
+        {canView("accounts.role_permission") && <Link to="/accounts/role-permissions">Role Permissions</Link>}
         <button type="button" onClick={logout}>Logout</button>
       </nav>
       <Routes>
-        <Route path="/" element={<Navigate to="/accounts/users" replace />} />
+        <Route path="/" element={<Navigate to={defaultRoute} replace />} />
         <Route path="/masters/companies" element={<CompaniesPage />} />
         <Route path="/masters/plants" element={<PlantsPage />} />
         <Route path="/masters/suppliers" element={<SuppliersPage />} />

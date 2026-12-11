@@ -14,6 +14,8 @@ export default function LoginPage() {
       const { data } = await api.post("/auth/login/", form);
       localStorage.setItem("access", data.access);
       localStorage.setItem("refresh", data.refresh);
+      const me = await api.get("/auth/me/");
+      localStorage.setItem("auth", JSON.stringify(me.data));
       navigate("/accounts/users", { replace: true });
     } catch (err) {
       setError(
