@@ -2,8 +2,13 @@ import { useEffect, useState } from "react";
 import api from "../../api/axiosClient";
 import { CheckIcon, EditIcon, PlusIcon, PowerIcon } from "../../components/Icons";
 import { EmptyTableRow, ErrorAlert } from "../../components/ErpUiPrimitives";
+import { canCreate, canDelete, canEdit, canView } from "../../auth";
 
 export default function RolePermissionsPage() {
+  const view = canView("accounts.role_permission");
+  const create = canCreate("accounts.role_permission");
+  const editAllowed = canEdit("accounts.role_permission");
+  const deleteAllowed = canDelete("accounts.role_permission");
   const [rows, setRows] = useState([]);
   const [roles, setRoles] = useState([]);
   const [permissions, setPermissions] = useState([]);
@@ -26,6 +31,7 @@ export default function RolePermissionsPage() {
   };
 
   useEffect(() => {
+    if (!view) return;
     let active = true;
     Promise.all([
       api.get("/role-permissions/", { params: { is_active: "true" } }),
@@ -45,7 +51,7 @@ export default function RolePermissionsPage() {
         if (active) setError(JSON.stringify(err.response?.data ?? err.message));
       });
     return () => { active = false; };
-  }, []);
+  }, [view]);
 
   const save = async (event) => {
     event.preventDefault();
@@ -68,9 +74,16 @@ export default function RolePermissionsPage() {
   const remove = async (id) => {
     const reason = window.prompt("Reason for removing this permission?");
     if (reason === null) return;
-    await api.delete(`/role-permissions/${id}/`);
-    load();
+    setError("");
+    try {
+      await api.delete(`/role-permissions/${id}/`);
+      await load();
+    } catch (err) {
+      setError(JSON.stringify(err.response?.data ?? err.message));
+    }
   };
+
+  if (!view) return <div className="erp-page"><h2>Access denied</h2></div>;
 
   return (
     <div className="erp-page">
@@ -86,72 +99,74 @@ export default function RolePermissionsPage() {
         </div>
       </div>
 
-      <section className={`erp-card ${editId ? "erp-card-editing" : ""}`}>
-        <div className="erp-card-header">
-          <div className="erp-card-title">
-            <span>{editId ? "Edit Role-Permission Mapping" : "Assign Permission to Role"}</span>
+      <ErrorAlert message={error} />
+
+      {(editId ? editAllowed : create) && (
+        <section className={`erp-card ${editId ? "erp-card-editing" : ""}`}>
+          <div className="erp-card-header">
+            <div className="erp-card-title">
+              <span>{editId ? "Edit Role-Permission Mapping" : "Assign Permission to Role"}</span>
+            </div>
+            <span className={`erp-mode-pill ${editId ? "erp-mode-pill--edit" : "erp-mode-pill--create"}`}>
+              {editId ? `Editing #${editId}` : "Assignment Mode"}
+            </span>
           </div>
-          <span className={`erp-mode-pill ${editId ? "erp-mode-pill--edit" : "erp-mode-pill--create"}`}>
-            {editId ? `Editing #${editId}` : "Assignment Mode"}
-          </span>
-        </div>
 
-        <div className="erp-card-body">
-          <form onSubmit={save}>
-            <div className="erp-form-grid">
-              <label className="erp-field">
-                <span className="erp-field-label">Role</span>
-                <select
-                  className="erp-select"
-                  value={form.role}
-                  onChange={(event) => setForm({ ...form, role: event.target.value })}
-                  required
-                >
-                  <option value="">-- select role --</option>
-                  {roles.map((role) => (
-                    <option key={role.id} value={role.id}>{role.name}</option>
-                  ))}
-                </select>
-              </label>
+          <div className="erp-card-body">
+            <form onSubmit={save}>
+              <div className="erp-form-grid">
+                <label className="erp-field">
+                  <span className="erp-field-label">Role</span>
+                  <select
+                    className="erp-select"
+                    value={form.role}
+                    onChange={(event) => setForm({ ...form, role: event.target.value })}
+                    required
+                  >
+                    <option value="">-- select role --</option>
+                    {roles.map((role) => (
+                      <option key={role.id} value={role.id}>{role.name}</option>
+                    ))}
+                  </select>
+                </label>
 
-              <label className="erp-field">
-                <span className="erp-field-label">Permission</span>
-                <select
-                  className="erp-select"
-                  value={form.permission}
-                  onChange={(event) => setForm({ ...form, permission: event.target.value })}
-                  required
-                >
-                  <option value="">-- select permission --</option>
-                  {permissions.map((permission) => (
-                    <option key={permission.id} value={permission.id}>
-                      {permission.module} - {permission.code}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
+                <label className="erp-field">
+                  <span className="erp-field-label">Permission</span>
+                  <select
+                    className="erp-select"
+                    value={form.permission}
+                    onChange={(event) => setForm({ ...form, permission: event.target.value })}
+                    required
+                  >
+                    <option value="">-- select permission --</option>
+                    {permissions.map((permission) => (
+                      <option key={permission.id} value={permission.id}>
+                        {permission.module} - {permission.code}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
 
-            <div className="erp-form-actions">
-              <button type="submit" className="erp-btn erp-btn-primary">
-                {editId ? <CheckIcon size={15} /> : <PlusIcon size={15} />}
-                <span>{editId ? "Update" : "Assign"}</span>
-              </button>
-              {editId && (
-                <button
-                  type="button"
-                  className="erp-btn erp-btn-secondary"
-                  onClick={() => { setEditId(null); setForm({ role: "", permission: "" }); }}
-                >
-                  Cancel
+              <div className="erp-form-actions">
+                <button type="submit" className="erp-btn erp-btn-primary">
+                  {editId ? <CheckIcon size={15} /> : <PlusIcon size={15} />}
+                  <span>{editId ? "Update" : "Assign"}</span>
                 </button>
-              )}
-            </div>
-
-            <ErrorAlert message={error} />
-          </form>
-        </div>
-      </section>
+                {editId && (
+                  <button
+                    type="button"
+                    className="erp-btn erp-btn-secondary"
+                    onClick={() => { setEditId(null); setForm({ role: "", permission: "" }); }}
+                  >
+                    Cancel
+                  </button>
+                )}
+              </div>
+            </form>
+          </div>
+        </section>
+      )}
 
       <section className="erp-card">
         <div className="erp-table-wrap">
@@ -181,25 +196,29 @@ export default function RolePermissionsPage() {
                     <td><span className="erp-code-chip">{row.permission_code}</span></td>
                     <td>
                       <div className="erp-table-actions">
-                        <button
-                          type="button"
-                          className="erp-btn erp-btn-sm erp-btn-edit"
-                          onClick={() => {
-                            setEditId(row.id);
-                            setForm({ role: String(row.role), permission: String(row.permission) });
-                          }}
-                        >
-                          <EditIcon size={13} />
-                          <span>Edit</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="erp-btn erp-btn-sm erp-btn-danger-soft"
-                          onClick={() => remove(row.id)}
-                        >
-                          <PowerIcon size={13} />
-                          <span>Remove</span>
-                        </button>
+                        {editAllowed && (
+                          <button
+                            type="button"
+                            className="erp-btn erp-btn-sm erp-btn-edit"
+                            onClick={() => {
+                              setEditId(row.id);
+                              setForm({ role: String(row.role), permission: String(row.permission) });
+                            }}
+                          >
+                            <EditIcon size={13} />
+                            <span>Edit</span>
+                          </button>
+                        )}
+                        {deleteAllowed && (
+                          <button
+                            type="button"
+                            className="erp-btn erp-btn-sm erp-btn-danger-soft"
+                            onClick={() => remove(row.id)}
+                          >
+                            <PowerIcon size={13} />
+                            <span>Remove</span>
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

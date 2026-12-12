@@ -7,8 +7,13 @@ import {
   SearchInput,
   StatusBadge,
 } from "../../components/ErpUiPrimitives";
+import { canCreate, canDelete, canEdit, canView } from "../../auth";
 
 export default function RolesPage() {
+  const view = canView("accounts.role");
+  const create = canCreate("accounts.role");
+  const editAllowed = canEdit("accounts.role");
+  const deleteAllowed = canDelete("accounts.role");
   const [roles, setRoles] = useState([]);
   const [permissions, setPermissions] = useState([]);
   const [form, setForm] = useState({
@@ -33,6 +38,7 @@ export default function RolesPage() {
   };
 
   useEffect(() => {
+    if (!view) return;
     let active = true;
     Promise.all([
       api.get("/roles/", { params: { search, is_active: "true" } }),
@@ -49,7 +55,7 @@ export default function RolesPage() {
         if (active) setError(JSON.stringify(err.response?.data ?? err.message));
       });
     return () => { active = false; };
-  }, [search]);
+  }, [search, view]);
 
   const togglePermission = (permissionId) => {
     setForm((current) => ({
@@ -90,9 +96,16 @@ export default function RolesPage() {
   const deactivate = async (id) => {
     const reason = window.prompt("Reason for deactivation?");
     if (reason === null) return;
-    await api.delete(`/roles/${id}/`, { params: { reason } });
-    load();
+    setError("");
+    try {
+      await api.delete(`/roles/${id}/`, { params: { reason } });
+      await load();
+    } catch (err) {
+      setError(JSON.stringify(err.response?.data ?? err.message));
+    }
   };
+
+  if (!view) return <div className="erp-page"><h2>Access denied</h2></div>;
 
   return (
     <div className="erp-page">
@@ -110,106 +123,108 @@ export default function RolesPage() {
         <SearchInput value={search} onChange={setSearch} />
       </div>
 
-      <section className={`erp-card ${editId ? "erp-card-editing" : ""}`}>
-        <div className="erp-card-header">
-          <div className="erp-card-title">
-            <span>{editId ? "Edit Role Configuration" : "New Role Entry"}</span>
+      <ErrorAlert message={error} />
+
+      {(editId ? editAllowed : create) && (
+        <section className={`erp-card ${editId ? "erp-card-editing" : ""}`}>
+          <div className="erp-card-header">
+            <div className="erp-card-title">
+              <span>{editId ? "Edit Role Configuration" : "New Role Entry"}</span>
+            </div>
+            <span className={`erp-mode-pill ${editId ? "erp-mode-pill--edit" : "erp-mode-pill--create"}`}>
+              {editId ? `Editing #${editId}` : "Create Mode"}
+            </span>
           </div>
-          <span className={`erp-mode-pill ${editId ? "erp-mode-pill--edit" : "erp-mode-pill--create"}`}>
-            {editId ? `Editing #${editId}` : "Create Mode"}
-          </span>
-        </div>
 
-        <div className="erp-card-body">
-          <form onSubmit={save}>
-            <div className="erp-form-grid">
-              <label className="erp-field">
-                <span className="erp-field-label">Role Name</span>
-                <input
-                  className="erp-input"
-                  placeholder="Enter role name"
-                  value={form.name}
-                  onChange={(event) => setForm({ ...form, name: event.target.value })}
-                  required
-                />
-              </label>
-
-              <label className="erp-field">
-                <span className="erp-field-label">Description</span>
-                <input
-                  className="erp-input"
-                  placeholder="Enter description"
-                  value={form.description}
-                  onChange={(event) => setForm({ ...form, description: event.target.value })}
-                />
-              </label>
-
-              <label className="erp-field">
-                <span className="erp-field-label">Active</span>
-                <span className="erp-checkbox-card">
-                  <span>{form.is_active ? "Enabled" : "Disabled"}</span>
+          <div className="erp-card-body">
+            <form onSubmit={save}>
+              <div className="erp-form-grid">
+                <label className="erp-field">
+                  <span className="erp-field-label">Role Name</span>
                   <input
-                    type="checkbox"
-                    checked={form.is_active}
-                    onChange={(event) => setForm({ ...form, is_active: event.target.checked })}
+                    className="erp-input"
+                    placeholder="Enter role name"
+                    value={form.name}
+                    onChange={(event) => setForm({ ...form, name: event.target.value })}
+                    required
                   />
-                </span>
-              </label>
-            </div>
+                </label>
 
-            <fieldset className="erp-fieldset">
-              <legend className="erp-fieldset-legend">
-                Permissions ({form.permissions.length} selected)
-              </legend>
-              <div className="erp-perm-grid">
-                {permissions.map((permission) => {
-                  const checked = form.permissions.includes(permission.id);
-                  return (
-                    <label
-                      key={permission.id}
-                      className={`erp-perm-item ${checked ? "erp-perm-item--checked" : ""}`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={checked}
-                        onChange={() => togglePermission(permission.id)}
-                      />
-                      <span className="erp-perm-meta">
-                        <span className="erp-perm-name">{permission.name}</span>
-                        <span className="erp-perm-sub">
-                          <span className="erp-perm-module">{permission.module}</span>
-                          <span className="erp-code-chip">{permission.code}</span>
-                        </span>
-                      </span>
-                    </label>
-                  );
-                })}
+                <label className="erp-field">
+                  <span className="erp-field-label">Description</span>
+                  <input
+                    className="erp-input"
+                    placeholder="Enter description"
+                    value={form.description}
+                    onChange={(event) => setForm({ ...form, description: event.target.value })}
+                  />
+                </label>
+
+                <label className="erp-field">
+                  <span className="erp-field-label">Active</span>
+                  <span className="erp-checkbox-card">
+                    <span>{form.is_active ? "Enabled" : "Disabled"}</span>
+                    <input
+                      type="checkbox"
+                      checked={form.is_active}
+                      onChange={(event) => setForm({ ...form, is_active: event.target.checked })}
+                    />
+                  </span>
+                </label>
               </div>
-            </fieldset>
 
-            <div className="erp-form-actions">
-              <button type="submit" className="erp-btn erp-btn-primary">
-                {editId ? <CheckIcon size={15} /> : <PlusIcon size={15} />}
-                <span>{editId ? "Update" : "Add"}</span>
-              </button>
-              {editId && (
-                <button
-                  type="button"
-                  className="erp-btn erp-btn-secondary"
-                  onClick={() => {
-                    setEditId(null);
-                    setForm({ name: "", description: "", is_active: true, permissions: [] });
-                  }}
-                >
-                  Cancel
+              <fieldset className="erp-fieldset">
+                <legend className="erp-fieldset-legend">
+                  Permissions ({form.permissions.length} selected)
+                </legend>
+                <div className="erp-perm-grid">
+                  {permissions.map((permission) => {
+                    const checked = form.permissions.includes(permission.id);
+                    return (
+                      <label
+                        key={permission.id}
+                        className={`erp-perm-item ${checked ? "erp-perm-item--checked" : ""}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => togglePermission(permission.id)}
+                        />
+                        <span className="erp-perm-meta">
+                          <span className="erp-perm-name">{permission.name}</span>
+                          <span className="erp-perm-sub">
+                            <span className="erp-perm-module">{permission.module}</span>
+                            <span className="erp-code-chip">{permission.code}</span>
+                          </span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
+              <div className="erp-form-actions">
+                <button type="submit" className="erp-btn erp-btn-primary">
+                  {editId ? <CheckIcon size={15} /> : <PlusIcon size={15} />}
+                  <span>{editId ? "Update" : "Add"}</span>
                 </button>
-              )}
-            </div>
-
-            <ErrorAlert message={error} />
-          </form>
-        </div>
-      </section>
+                {editId && (
+                  <button
+                    type="button"
+                    className="erp-btn erp-btn-secondary"
+                    onClick={() => {
+                      setEditId(null);
+                      setForm({ name: "", description: "", is_active: true, permissions: [] });
+                    }}
+                  >
+                    Cancel
+                  </button>
+                )}
+              </div>
+            </form>
+          </div>
+        </section>
+      )}
 
       <section className="erp-card">
         <div className="erp-table-wrap">
@@ -249,22 +264,26 @@ export default function RolesPage() {
                     <td><StatusBadge active={Boolean(role.is_active)} /></td>
                     <td>
                       <div className="erp-table-actions">
-                        <button
-                          type="button"
-                          className="erp-btn erp-btn-sm erp-btn-edit"
-                          onClick={() => edit(role)}
-                        >
-                          <EditIcon size={13} />
-                          <span>Edit</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="erp-btn erp-btn-sm erp-btn-danger-soft"
-                          onClick={() => deactivate(role.id)}
-                        >
-                          <PowerIcon size={13} />
-                          <span>Deactivate</span>
-                        </button>
+                        {editAllowed && (
+                          <button
+                            type="button"
+                            className="erp-btn erp-btn-sm erp-btn-edit"
+                            onClick={() => edit(role)}
+                          >
+                            <EditIcon size={13} />
+                            <span>Edit</span>
+                          </button>
+                        )}
+                        {deleteAllowed && (
+                          <button
+                            type="button"
+                            className="erp-btn erp-btn-sm erp-btn-danger-soft"
+                            onClick={() => deactivate(role.id)}
+                          >
+                            <PowerIcon size={13} />
+                            <span>Deactivate</span>
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

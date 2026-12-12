@@ -13,7 +13,15 @@ import {
  * props: title, endpoint ("/masters/suppliers/"), columns [{key,label}], fields [{key,label,type?,options?}]
  * Delete button = Deactivate (backend-la is_active=false).
  */
-export default function CrudPage({ title, endpoint, columns, fields }) {
+export default function CrudPage({
+  title,
+  endpoint,
+  columns,
+  fields,
+  canAdd = true,
+  canEdit = true,
+  canDeactivate = true,
+}) {
   const [rows, setRows] = useState([]);
   const [form, setForm] = useState({});
   const [editId, setEditId] = useState(null);
@@ -55,8 +63,13 @@ export default function CrudPage({ title, endpoint, columns, fields }) {
   const deactivate = async (id) => {
     const reason = window.prompt("Reason for deactivation?");
     if (reason === null) return;
-    await api.delete(`${endpoint}${id}/`, { params: { reason } });
-    load();
+    setError("");
+    try {
+      await api.delete(`${endpoint}${id}/`, { params: { reason } });
+      await load();
+    } catch (err) {
+      setError(JSON.stringify(err.response?.data ?? err.message));
+    }
   };
 
   return (
@@ -75,75 +88,77 @@ export default function CrudPage({ title, endpoint, columns, fields }) {
         <SearchInput value={search} onChange={setSearch} />
       </div>
 
-      <section className={`erp-card ${editId ? "erp-card-editing" : ""}`}>
-        <div className="erp-card-header">
-          <div className="erp-card-title">
-            <span>{editId ? `Edit ${title} Record` : `New ${title} Entry`}</span>
+      <ErrorAlert message={error} />
+
+      {(editId ? canEdit : canAdd) && (
+        <section className={`erp-card ${editId ? "erp-card-editing" : ""}`}>
+          <div className="erp-card-header">
+            <div className="erp-card-title">
+              <span>{editId ? `Edit ${title} Record` : `New ${title} Entry`}</span>
+            </div>
+            <span className={`erp-mode-pill ${editId ? "erp-mode-pill--edit" : "erp-mode-pill--create"}`}>
+              {editId ? `Editing #${editId}` : "Create Mode"}
+            </span>
           </div>
-          <span className={`erp-mode-pill ${editId ? "erp-mode-pill--edit" : "erp-mode-pill--create"}`}>
-            {editId ? `Editing #${editId}` : "Create Mode"}
-          </span>
-        </div>
 
-        <div className="erp-card-body">
-          <form onSubmit={save}>
-            <div className="erp-form-grid">
-              {fields.map((f) => (
-                <label key={f.key} className="erp-field">
-                  <span className="erp-field-label">{f.label}</span>
-                  {f.options ? (
-                    <select
-                      className="erp-select"
-                      value={form[f.key] ?? ""}
-                      onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
-                    >
-                      <option value="">-- select --</option>
-                      {f.options.map((o) => (
-                        <option key={o.value} value={o.value}>{o.label}</option>
-                      ))}
-                    </select>
-                  ) : f.type === "checkbox" ? (
-                    <span className="erp-checkbox-card">
-                      <span>{form[f.key] ? "Enabled" : "Disabled"}</span>
+          <div className="erp-card-body">
+            <form onSubmit={save}>
+              <div className="erp-form-grid">
+                {fields.map((f) => (
+                  <label key={f.key} className="erp-field">
+                    <span className="erp-field-label">{f.label}</span>
+                    {f.options ? (
+                      <select
+                        className="erp-select"
+                        value={form[f.key] ?? ""}
+                        onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
+                      >
+                        <option value="">-- select --</option>
+                        {f.options.map((o) => (
+                          <option key={o.value} value={o.value}>{o.label}</option>
+                        ))}
+                      </select>
+                    ) : f.type === "checkbox" ? (
+                      <span className="erp-checkbox-card">
+                        <span>{form[f.key] ? "Enabled" : "Disabled"}</span>
+                        <input
+                          type="checkbox"
+                          checked={form[f.key] ?? false}
+                          onChange={(e) => setForm({ ...form, [f.key]: e.target.checked })}
+                        />
+                      </span>
+                    ) : (
                       <input
-                        type="checkbox"
-                        checked={form[f.key] ?? false}
-                        onChange={(e) => setForm({ ...form, [f.key]: e.target.checked })}
+                        className="erp-input"
+                        type={f.type || "text"}
+                        placeholder={`Enter ${f.label.toLowerCase()}`}
+                        value={form[f.key] ?? ""}
+                        onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
                       />
-                    </span>
-                  ) : (
-                    <input
-                      className="erp-input"
-                      type={f.type || "text"}
-                      placeholder={`Enter ${f.label.toLowerCase()}`}
-                      value={form[f.key] ?? ""}
-                      onChange={(e) => setForm({ ...form, [f.key]: e.target.value })}
-                    />
-                  )}
-                </label>
-              ))}
-            </div>
+                    )}
+                  </label>
+                ))}
+              </div>
 
-            <div className="erp-form-actions">
-              <button type="submit" className="erp-btn erp-btn-primary">
-                {editId ? <CheckIcon size={15} /> : <PlusIcon size={15} />}
-                <span>{editId ? "Update" : "Add"}</span>
-              </button>
-              {editId && (
-                <button
-                  type="button"
-                  className="erp-btn erp-btn-secondary"
-                  onClick={() => { setEditId(null); setForm({}); }}
-                >
-                  Cancel
+              <div className="erp-form-actions">
+                <button type="submit" className="erp-btn erp-btn-primary">
+                  {editId ? <CheckIcon size={15} /> : <PlusIcon size={15} />}
+                  <span>{editId ? "Update" : "Add"}</span>
                 </button>
-              )}
-            </div>
-
-            <ErrorAlert message={error} />
-          </form>
-        </div>
-      </section>
+                {editId && (
+                  <button
+                    type="button"
+                    className="erp-btn erp-btn-secondary"
+                    onClick={() => { setEditId(null); setForm({}); }}
+                  >
+                    Cancel
+                  </button>
+                )}
+              </div>
+            </form>
+          </div>
+        </section>
+      )}
 
       <section className="erp-card">
         <div className="erp-table-wrap">
@@ -165,22 +180,26 @@ export default function CrudPage({ title, endpoint, columns, fields }) {
                     ))}
                     <td>
                       <div className="erp-table-actions">
-                        <button
-                          type="button"
-                          className="erp-btn erp-btn-sm erp-btn-edit"
-                          onClick={() => { setEditId(r.id); setForm(r); }}
-                        >
-                          <EditIcon size={13} />
-                          <span>Edit</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="erp-btn erp-btn-sm erp-btn-danger-soft"
-                          onClick={() => deactivate(r.id)}
-                        >
-                          <PowerIcon size={13} />
-                          <span>Deactivate</span>
-                        </button>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            className="erp-btn erp-btn-sm erp-btn-edit"
+                            onClick={() => { setEditId(r.id); setForm(r); }}
+                          >
+                            <EditIcon size={13} />
+                            <span>Edit</span>
+                          </button>
+                        )}
+                        {canDeactivate && (
+                          <button
+                            type="button"
+                            className="erp-btn erp-btn-sm erp-btn-danger-soft"
+                            onClick={() => deactivate(r.id)}
+                          >
+                            <PowerIcon size={13} />
+                            <span>Deactivate</span>
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

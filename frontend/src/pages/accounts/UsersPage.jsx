@@ -1,4 +1,5 @@
 import CrudPage from "../../components/CrudPage";
+import { canCreate, canDelete, canEdit, canView } from "../../auth";
 
 const fields = [
   { key: "name", label: "Full Name" },
@@ -21,12 +22,18 @@ const columns = [
 ];
 
 export default function UsersPage() {
+  if (!canView("accounts.user")) {
+    return <div style={{ padding: 16 }}><h2>Access denied</h2></div>;
+  }
   return (
     <CrudPage
       title="Users"
       endpoint="/users/"
       fields={fields}
       columns={columns}
+      canAdd={canCreate("accounts.user")}
+      canEdit={canEdit("accounts.user")}
+      canDeactivate={canDelete("accounts.user")}
     />
   );
 }

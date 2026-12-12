@@ -29,19 +29,22 @@ export default function LoginPage() {
         return;
       }
       localStorage.setItem("access", data.access);
-      if (data.refresh) {
-        localStorage.setItem("refresh", data.refresh);
-      }
-      navigate("/accounts/users", { replace: true });
+      localStorage.setItem("refresh", data.refresh);
+      localStorage.setItem("token_number", data.token_number);
+      const me = await api.get("/auth/me/");
+      localStorage.setItem("auth", JSON.stringify(me.data));
+      navigate("/", { replace: true });
     } catch (err) {
+      localStorage.removeItem("access");
+      localStorage.removeItem("refresh");
+      localStorage.removeItem("token_number");
+      localStorage.removeItem("auth");
       if (err.response?.data?.detail) {
         setError(err.response.data.detail);
-      } else if (err.request) {
-        setError(
-          "Could not reach the login service. Check the backend and CORS settings."
-        );
+      } else if (!err.response && err.request) {
+        setError("Could not reach the login service. Check the backend and CORS settings.");
       } else {
-        setError("Unable to submit the login request.");
+        setError("Login failed. Check username and password.");
       }
     }
   };

@@ -6,6 +6,8 @@ import RolesPage from "../pages/accounts/RolesPage";
 import PermissionsPage from "../pages/accounts/PermissionsPage";
 import RolePermissionsPage from "../pages/accounts/RolePermissionsPage";
 import LoginPage from "../pages/auth/LoginPage";
+import api from "../api/axiosClient";
+import { canView } from "../auth";
 import {
   DropletLogoIcon,
   BuildingIcon,
@@ -26,21 +28,21 @@ const NAV_SECTIONS = [
   {
     group: "Master Data",
     items: [
-      { to: "/masters/companies", label: "Company", Icon: BuildingIcon },
-      { to: "/masters/plants", label: "Plants", Icon: FactoryIcon },
-      { to: "/masters/suppliers", label: "Suppliers", Icon: TruckIcon },
-      { to: "/masters/customers", label: "Customers", Icon: BriefcaseIcon },
-      { to: "/masters/uoms", label: "UOM", Icon: ScaleIcon },
-      { to: "/masters/items", label: "Items", Icon: BoxIcon },
+      { to: "/masters/companies", label: "Company", Icon: BuildingIcon, perm: "masters" },
+      { to: "/masters/plants", label: "Plants", Icon: FactoryIcon, perm: "masters" },
+      { to: "/masters/suppliers", label: "Suppliers", Icon: TruckIcon, perm: "masters" },
+      { to: "/masters/customers", label: "Customers", Icon: BriefcaseIcon, perm: "masters" },
+      { to: "/masters/uoms", label: "UOM", Icon: ScaleIcon, perm: "masters" },
+      { to: "/masters/items", label: "Items", Icon: BoxIcon, perm: "masters" },
     ],
   },
   {
     group: "Access & Accounts",
     items: [
-      { to: "/accounts/users", label: "Users", Icon: UsersIcon },
-      { to: "/accounts/roles", label: "Roles", Icon: ShieldIcon },
-      { to: "/accounts/permissions", label: "Permissions", Icon: KeyIcon },
-      { to: "/accounts/role-permissions", label: "Role Permissions", Icon: LinkIcon },
+      { to: "/accounts/users", label: "Users", Icon: UsersIcon, perm: "accounts.user" },
+      { to: "/accounts/roles", label: "Roles", Icon: ShieldIcon, perm: "accounts.role" },
+      { to: "/accounts/permissions", label: "Permissions", Icon: KeyIcon, perm: "accounts.permission" },
+      { to: "/accounts/role-permissions", label: "Role Permissions", Icon: LinkIcon, perm: "accounts.role_permission" },
     ],
   },
 ];
@@ -57,17 +59,46 @@ function ProtectedRoutes() {
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const accessToken = localStorage.getItem("access");
-  const loggedIn = Boolean(accessToken);
-  const tokenPreview = accessToken ? `${accessToken.slice(0, 12)}...` : "";
+  const [logoutError, setLogoutError] = useState("");
+  const [loggingOut, setLoggingOut] = useState(false);
+  const loggedIn = Boolean(localStorage.getItem("access"));
 
-  const logout = () => {
+  const logout = async () => {
+    setLogoutError("");
+    setLoggingOut(true);
+    try {
+      await api.post("/auth/logout/");
+    } catch (error) {
+      setLogoutError(
+        error.response?.data?.detail || "Logout failed. Please try again."
+      );
+      setLoggingOut(false);
+      return;
+    }
+
     localStorage.removeItem("access");
     localStorage.removeItem("refresh");
+    localStorage.removeItem("token_number");
+    localStorage.removeItem("auth");
     navigate("/login");
   };
 
   if (!loggedIn) return <Navigate to="/login" replace />;
+
+  const defaultRoute = canView("accounts.user")
+    ? "/accounts/users"
+    : canView("masters")
+      ? "/masters/companies"
+      : canView("accounts.role")
+        ? "/accounts/roles"
+        : canView("accounts.permission")
+          ? "/accounts/permissions"
+          : "/login";
+
+  const visibleSections = NAV_SECTIONS.map((section) => ({
+    ...section,
+    items: section.items.filter((item) => canView(item.perm)),
+  })).filter((section) => section.items.length > 0);
 
   const activeMeta = getActiveRouteMeta(location.pathname);
 
@@ -91,7 +122,7 @@ function ProtectedRoutes() {
         </div>
 
         <nav className="erp-nav-scroll" aria-label="Primary Navigation">
-          {NAV_SECTIONS.map((section) => (
+          {visibleSections.map((section) => (
             <div key={section.group}>
               <div className="erp-nav-group-label">{section.group}</div>
               <div className="erp-nav-list">
@@ -112,13 +143,13 @@ function ProtectedRoutes() {
         </nav>
 
         <div className="erp-sidebar-footer">
-          <div className="erp-session-pill" title={accessToken || ""}>
+          <div className="erp-session-pill">
             <span className="erp-status-dot" />
-            <span>Token: {tokenPreview}</span>
+            <span>Authenticated Session</span>
           </div>
-          <button type="button" className="erp-logout-btn" onClick={logout}>
+          <button type="button" className="erp-logout-btn" onClick={logout} disabled={loggingOut}>
             <LogoutIcon size={16} />
-            <span>Logout</span>
+            <span>{loggingOut ? "Logging out..." : "Logout"}</span>
           </button>
         </div>
       </aside>
@@ -147,8 +178,9 @@ function ProtectedRoutes() {
         </header>
 
         <main className="erp-content">
+          {logoutError && <p role="alert">{logoutError}</p>}
           <Routes>
-            <Route path="/" element={<Navigate to="/accounts/users" replace />} />
+            <Route path="/" element={<Navigate to={defaultRoute} replace />} />
             <Route path="/masters/companies" element={<CompaniesPage />} />
             <Route path="/masters/plants" element={<PlantsPage />} />
             <Route path="/masters/suppliers" element={<SuppliersPage />} />
@@ -159,7 +191,7 @@ function ProtectedRoutes() {
             <Route path="/accounts/roles" element={<RolesPage />} />
             <Route path="/accounts/permissions" element={<PermissionsPage />} />
             <Route path="/accounts/role-permissions" element={<RolePermissionsPage />} />
-            <Route path="*" element={<Navigate to="/accounts/users" replace />} />
+            <Route path="*" element={<Navigate to={defaultRoute} replace />} />
           </Routes>
         </main>
       </div>
@@ -167,7 +199,6 @@ function ProtectedRoutes() {
   );
 }
 
-// Ovvoru member-um thanga routes-a thaniya block-la add pannunga (conflict kammi aagum)
 export default function AppRoutes() {
   return (
     <BrowserRouter>
