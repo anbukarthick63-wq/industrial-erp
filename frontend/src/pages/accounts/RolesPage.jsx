@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
 import api from "../../api/axiosClient";
+import { CheckIcon, EditIcon, PlusIcon, PowerIcon } from "../../components/Icons";
+import {
+  EmptyTableRow,
+  ErrorAlert,
+  SearchInput,
+  StatusBadge,
+} from "../../components/ErpUiPrimitives";
 
 export default function RolesPage() {
   const [roles, setRoles] = useState([]);
@@ -19,8 +26,10 @@ export default function RolesPage() {
       api.get("/roles/", { params: { search, is_active: "true" } }),
       api.get("/permissions/", { params: { is_active: "true" } }),
     ]);
-    setRoles(rolesResponse.data.results ?? rolesResponse.data);
-    setPermissions(permissionsResponse.data.results ?? permissionsResponse.data);
+    const rList = rolesResponse.data?.results ?? rolesResponse.data;
+    const pList = permissionsResponse.data?.results ?? permissionsResponse.data;
+    setRoles(Array.isArray(rList) ? rList : []);
+    setPermissions(Array.isArray(pList) ? pList : []);
   };
 
   useEffect(() => {
@@ -31,8 +40,10 @@ export default function RolesPage() {
     ])
       .then(([rolesResponse, permissionsResponse]) => {
         if (!active) return;
-        setRoles(rolesResponse.data.results ?? rolesResponse.data);
-        setPermissions(permissionsResponse.data.results ?? permissionsResponse.data);
+        const rList = rolesResponse.data?.results ?? rolesResponse.data;
+        const pList = permissionsResponse.data?.results ?? permissionsResponse.data;
+        setRoles(Array.isArray(rList) ? rList : []);
+        setPermissions(Array.isArray(pList) ? pList : []);
       })
       .catch((err) => {
         if (active) setError(JSON.stringify(err.response?.data ?? err.message));
@@ -84,100 +95,185 @@ export default function RolesPage() {
   };
 
   return (
-    <div style={{ padding: 16 }}>
-      <h2>Roles</h2>
-      <input
-        placeholder="Search..."
-        value={search}
-        onChange={(event) => setSearch(event.target.value)}
-      />
+    <div className="erp-page">
+      <div className="erp-page-header">
+        <div className="erp-page-title-group">
+          <div className="erp-page-title-row">
+            <h2 className="erp-page-title">Roles</h2>
+            <span className="erp-count-badge">{roles.length} active</span>
+          </div>
+          <p className="erp-page-subtitle">
+            Define operational roles and bundle module permissions.
+          </p>
+        </div>
 
-      <form onSubmit={save} style={{ margin: "12px 0", display: "grid", gap: 8, maxWidth: 520 }}>
-        <label>
-          Role Name
-          <input
-            value={form.name}
-            onChange={(event) => setForm({ ...form, name: event.target.value })}
-            required
-          />
-        </label>
-        <label>
-          Description
-          <input
-            value={form.description}
-            onChange={(event) => setForm({ ...form, description: event.target.value })}
-          />
-        </label>
-        <label>
-          Active
-          <input
-            type="checkbox"
-            checked={form.is_active}
-            onChange={(event) => setForm({ ...form, is_active: event.target.checked })}
-          />
-        </label>
+        <SearchInput value={search} onChange={setSearch} />
+      </div>
 
-        <fieldset>
-          <legend>Permissions</legend>
-          {permissions.map((permission) => (
-            <label key={permission.id} style={{ display: "block" }}>
-              <input
-                type="checkbox"
-                checked={form.permissions.includes(permission.id)}
-                onChange={() => togglePermission(permission.id)}
-              />
-              {" "}
-              {permission.module} - {permission.name} ({permission.code})
-            </label>
-          ))}
-        </fieldset>
+      <section className={`erp-card ${editId ? "erp-card-editing" : ""}`}>
+        <div className="erp-card-header">
+          <div className="erp-card-title">
+            <span>{editId ? "Edit Role Configuration" : "New Role Entry"}</span>
+          </div>
+          <span className={`erp-mode-pill ${editId ? "erp-mode-pill--edit" : "erp-mode-pill--create"}`}>
+            {editId ? `Editing #${editId}` : "Create Mode"}
+          </span>
+        </div>
 
-        <button type="submit">{editId ? "Update" : "Add"}</button>
-        {editId && (
-          <button
-            type="button"
-            onClick={() => {
-              setEditId(null);
-              setForm({ name: "", description: "", is_active: true, permissions: [] });
-            }}
-          >
-            Cancel
-          </button>
-        )}
-        {error && <small style={{ color: "red" }}>{error}</small>}
-      </form>
+        <div className="erp-card-body">
+          <form onSubmit={save}>
+            <div className="erp-form-grid">
+              <label className="erp-field">
+                <span className="erp-field-label">Role Name</span>
+                <input
+                  className="erp-input"
+                  placeholder="Enter role name"
+                  value={form.name}
+                  onChange={(event) => setForm({ ...form, name: event.target.value })}
+                  required
+                />
+              </label>
 
-      <table border="1" cellPadding="6">
-        <thead>
-          <tr>
-            <th>ID</th>
-            <th>Role Name</th>
-            <th>Description</th>
-            <th>Permissions</th>
-            <th>Active</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {roles.map((role) => (
-            <tr key={role.id}>
-              <td>{role.id}</td>
-              <td>{role.name}</td>
-              <td>{role.description}</td>
-              <td>
-                {(role.permission_details ?? [])
-                  .map((permission) => permission.code)
-                  .join(", ")}
-              </td>
-              <td>{String(role.is_active)}</td>
-              <td>
-                <button onClick={() => edit(role)}>Edit</button>{" "}
-                <button onClick={() => deactivate(role.id)}>Deactivate</button>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+              <label className="erp-field">
+                <span className="erp-field-label">Description</span>
+                <input
+                  className="erp-input"
+                  placeholder="Enter description"
+                  value={form.description}
+                  onChange={(event) => setForm({ ...form, description: event.target.value })}
+                />
+              </label>
+
+              <label className="erp-field">
+                <span className="erp-field-label">Active</span>
+                <span className="erp-checkbox-card">
+                  <span>{form.is_active ? "Enabled" : "Disabled"}</span>
+                  <input
+                    type="checkbox"
+                    checked={form.is_active}
+                    onChange={(event) => setForm({ ...form, is_active: event.target.checked })}
+                  />
+                </span>
+              </label>
+            </div>
+
+            <fieldset className="erp-fieldset">
+              <legend className="erp-fieldset-legend">
+                Permissions ({form.permissions.length} selected)
+              </legend>
+              <div className="erp-perm-grid">
+                {permissions.map((permission) => {
+                  const checked = form.permissions.includes(permission.id);
+                  return (
+                    <label
+                      key={permission.id}
+                      className={`erp-perm-item ${checked ? "erp-perm-item--checked" : ""}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => togglePermission(permission.id)}
+                      />
+                      <span className="erp-perm-meta">
+                        <span className="erp-perm-name">{permission.name}</span>
+                        <span className="erp-perm-sub">
+                          <span className="erp-perm-module">{permission.module}</span>
+                          <span className="erp-code-chip">{permission.code}</span>
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            <div className="erp-form-actions">
+              <button type="submit" className="erp-btn erp-btn-primary">
+                {editId ? <CheckIcon size={15} /> : <PlusIcon size={15} />}
+                <span>{editId ? "Update" : "Add"}</span>
+              </button>
+              {editId && (
+                <button
+                  type="button"
+                  className="erp-btn erp-btn-secondary"
+                  onClick={() => {
+                    setEditId(null);
+                    setForm({ name: "", description: "", is_active: true, permissions: [] });
+                  }}
+                >
+                  Cancel
+                </button>
+              )}
+            </div>
+
+            <ErrorAlert message={error} />
+          </form>
+        </div>
+      </section>
+
+      <section className="erp-card">
+        <div className="erp-table-wrap">
+          <table className="erp-table">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Role Name</th>
+                <th>Description</th>
+                <th>Permissions</th>
+                <th>Active</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {roles.length === 0 ? (
+                <EmptyTableRow colSpan={6} />
+              ) : (
+                roles.map((role) => (
+                  <tr key={role.id}>
+                    <td><span className="erp-mono-num">{role.id}</span></td>
+                    <td><strong>{role.name}</strong></td>
+                    <td>{role.description || <span className="erp-muted-dash">&mdash;</span>}</td>
+                    <td>
+                      {(role.permission_details ?? []).length > 0 ? (
+                        <div className="erp-chip-list">
+                          {(role.permission_details ?? []).map((permission) => (
+                            <span key={permission.id ?? permission.code} className="erp-code-chip">
+                              {permission.code}
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="erp-muted-dash">&mdash;</span>
+                      )}
+                    </td>
+                    <td><StatusBadge active={Boolean(role.is_active)} /></td>
+                    <td>
+                      <div className="erp-table-actions">
+                        <button
+                          type="button"
+                          className="erp-btn erp-btn-sm erp-btn-edit"
+                          onClick={() => edit(role)}
+                        >
+                          <EditIcon size={13} />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="erp-btn erp-btn-sm erp-btn-danger-soft"
+                          onClick={() => deactivate(role.id)}
+                        >
+                          <PowerIcon size={13} />
+                          <span>Deactivate</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
     </div>
   );
 }

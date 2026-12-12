@@ -90,7 +90,7 @@ REST_FRAMEWORK = {
 
 SIMPLE_JWT = {"ACCESS_TOKEN_LIFETIME": timedelta(minutes=60)}
 
-CORS_ALLOWED_ORIGINS = config("CORS_ORIGINS", default="http://localhost:5173").split(",")
+CORS_ALLOWED_ORIGINS = config("CORS_ORIGINS", default="http://localhost:5173,http://localhost:5174").split(",")
 
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "Asia/Kolkata"
